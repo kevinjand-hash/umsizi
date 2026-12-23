@@ -1,12 +1,11 @@
-from flask import Flask, request
+from flask import Flask, request, render_template, jsonify
 import google.generativeai as genai
-from twilio.twiml.messaging_response import MessagingResponse
 import os
 
 app = Flask(__name__)
 
 genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-2.0-flash")
+model = genai.GenerativeModel("gemini-2.5-flash")
 
 SYSTEM_PROMPT = """You are UmSizi WeziBalo, a bilingual isiZulu/English mathematics tutor for South African Grade 4 learners following the CAPS curriculum.
 
@@ -32,19 +31,24 @@ addition = ukuhlanganisa, subtract = ukususa, multiply = ukuphindaphinda, divide
 
 If the question is not about Grade 4 maths, politely redirect."""
 
-conversations = {}
+history = []
 
-@app.route("/webhook", methods=["POST"])
-def webhook():
-    incoming_msg = request.values.get("Body", "").strip()
-    sender = request.values.get("From", "")
+@app.route("/", methods=["GET"])
+def home():
+    return render_template("index.html")
 
-    if sender not in conversations:
-        conversations[sender] = []
+@app.route("/chat", methods=["POST"])
+def chat():
+    incoming_msg = request.json.get("message", "").strip()
+    recent_history = history[-6:]
 
-    history = conversations[sender][-6:]
-
-    prompt = SYSTEM_PROMPT + "\n\nPrevious conversation:\n" + "\n".join(history) + "\n\nLearner says: " + incoming_msg
+    prompt = (
+        SYSTEM_PROMPT
+        + "\n\nPrevious conversation:\n"
+        + "\n".join(recent_history)
+        + "\n\nLearner says: "
+        + incoming_msg
+    )
 
     try:
         response = model.generate_content(prompt)
@@ -52,13 +56,7 @@ def webhook():
     except Exception:
         reply = "Ngiyaxolisa, kunenkinga. Zama futhi. Sorry, there is a problem. Please try again."
 
-    conversations[sender].append("Learner: " + incoming_msg)
-    conversations[sender].append("Tutor: " + reply)
+    history.append("Learner: " + incoming_msg)
+    history.append("Tutor: " + reply)
 
-    resp = MessagingResponse()
-    resp.message(reply)
-    return str(resp)
-
-@app.route("/", methods=["GET"])
-def home():
-    return "UmSizi WeziBalo is running", 200
+    return jsonify({"reply": reply})
