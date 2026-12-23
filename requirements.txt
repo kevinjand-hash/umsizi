@@ -1,4 +1,3 @@
 flask
 gunicorn
-twilio
-google-generativeai
+google-genai
