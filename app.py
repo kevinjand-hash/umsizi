@@ -1,11 +1,10 @@
 from flask import Flask, request, render_template, jsonify
-import google.generativeai as genai
+from google import genai
 import os
 
 app = Flask(__name__)
 
-genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-2.5-flash")
+client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
 SYSTEM_PROMPT = """You are UmSizi WeziBalo, a bilingual isiZulu/English mathematics tutor for South African Grade 4 learners following the CAPS curriculum.
 
@@ -51,10 +50,13 @@ def chat():
     )
 
     try:
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
         reply = response.text
-    except Exception:
-        reply = "Ngiyaxolisa, kunenkinga. Zama futhi. Sorry, there is a problem. Please try again."
+    except Exception as e:
+        reply = f"Ngiyaxolisa, kunenkinga: {str(e)}"
 
     history.append("Learner: " + incoming_msg)
     history.append("Tutor: " + reply)
